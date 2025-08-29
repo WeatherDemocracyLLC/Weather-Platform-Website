@@ -1,0 +1,331 @@
+</div>
+
+</div>
+@livewireScripts
+<script src="{{ url('assets/front_end/assets/js/tippy.all.min.js') }}"></script>
+<script src="{{ url('assets/front_end/assets/js/jquery-3.3.1.min.js') }}"></script>
+<!-- <script type="text/javascript" src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.5/js/bootstrap.min.js"></script> -->
+<!-- <script src="https://code.jquery.com/jquery-3.2.1.slim.min.js" integrity="sha384-KJ3o2DKtIkvYIK3UENzmM7KCkRr/rE9/Qpg6aAZGJwFDMVNA/GpGFF93hXpG5KkN" crossorigin="anonymous"></script> -->
+<script src="https://cdn.jsdelivr.net/npm/popper.js@1.12.9/dist/umd/popper.min.js" integrity="sha384-ApNbgh9B+Y1QKtv3Rn7W3mgPxhU9K/ScQsAP7hUibX39j7fakFPskvXusvfa0b4Q" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/js/bootstrap.min.js" integrity="sha384-JZR6Spejh4U02d8jOt6vLEHfe/JQGiRRSQQxSfFWpi1MquVdAyjUar5+76PVCmYl" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js" integrity="sha512-VEd+nq25CkR676O+pLBnDW09R7VQX9Mdiij052gVCp5yVH3jGtH70Ho/UUv4mJDsEdTvqRCFZg0NKGiojGnUCw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="{{ url('assets/front_end/assets/js/uikit.js') }}"></script>
+<script src="{{ url('assets/front_end/assets/js/simplebar.js') }}"></script>
+<script src="{{ url('assets/front_end/assets/js/custom.js') }}"></script>
+{{-- Pusher config --}}
+<script src="https://js.pusher.com/5.0/pusher.min.js"></script>
+{{-- <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script> --}}
+
+<script src="https://js.pusher.com/beams/1.0/push-notifications-cdn.js"></script>
+<script>
+
+
+    const beamsClient = new PusherPushNotifications.Client({
+        instanceId: '29fb2b33-4975-4baa-986e-2b323462775f',
+    });
+    
+    beamsClient.start()
+        .then(() => beamsClient.addDeviceInterest('hello'))
+        .then(() => console.log('Successfully registered and subscribed!'))
+        .catch(console.error);
+    
+    
+        function voteWeather(evt, tabName) {
+            var i, x, tablinks;
+            x = document.getElementsByClassName("weekday");
+            for (i = 0; i < x.length; i++) {
+                x[i].style.display = "none";
+            }
+            tablinks = document.getElementsByClassName("tablink");
+            for (i = 0; i < x.length; i++) {
+                tablinks[i].className = tablinks[i].className.replace(" activeVote", "");
+            }
+            document.getElementById(tabName).style.display = "block";
+            evt.currentTarget.className += " activeVote";
+        }
+    
+    
+        var receiver_id = '';
+        var message = '';
+        var my_id = "{{ Auth::id() }}";
+    
+        $(document).ready(function() {
+            // ajax setup form csrf token
+            $.ajaxSetup({
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                }
+            });
+    
+            // Enable pusher logging - don't include this in production
+            Pusher.logToConsole = true;
+    
+            var pusher = new Pusher('{{ env('PUSHER_APP_KEY') }}', {
+                    cluster: 'ap2',
+                    forceTLS: true
+                });
+    
+            var channel = pusher.subscribe('my-channel');
+            // channel.whisper('typing', (e) => {
+            //     console.log(e.from);
+            // });
+    
+            // channel.bind('userIsTypingEvent', function(data) {
+            //     if (my_id == data.from) {
+            //         $('#user-is-typing').html(data.from + 'is typing...');
+            //     } else {
+            //         alert('ssssssss');
+            //     }
+            // });
+    
+            channel.bind('my-event', function(data) {
+                // alert(JSON.stringify(data));
+                if (my_id == data.from) {
+                    $('#' + data.to).click();
+                } else if (my_id == data.to) {
+                    if (receiver_id == data.from) {
+                        // if receiver is selected, reload the selected user ...
+                        $('#' + data.from).click();
+                    } else {
+                        // if receiver is not seleted, add notification for that user
+                        var pending = parseInt($('#' + data.from).find('.pending').html());
+    
+                        if (pending) {
+                            $('#' + data.from).find('.pending').html(pending + 1);
+                        } else {
+                            $('#' + data.from).append('<span class="pending">1</span>');
+                        }
+                    }
+                }
+            });
+    
+            $('.user').click(function() {
+                $('.user').removeClass('active');
+                $(this).addClass('active');
+                $(this).find('.pending').remove();
+    
+                receiver_id = $(this).attr('id');
+                $.ajax({
+                    type: "get",
+                    url: "messagelist/" + receiver_id, // need to create this route
+                    data: "",
+                    cache: false,
+                    success: function(data) {
+                        // $('#messages').html(data);chatRight
+                        // console.log(data);
+                        $('.chatRight').html(data);
+                        scrollToBottomFunc();
+                    }
+                });
+            });
+    
+            var count = 0;
+            $(document).on('keyup', '#input-text input', function(e) {
+                message = $(this).val();
+                // console.log("message----------",message, "receiver_id --------------",receiver_id);
+                // check if enter key is pressed and message is not null also receiver is selected
+                if (e.keyCode == 13 && message != '' && receiver_id != '') {
+    
+                    $(this).val(''); // while pressed enter text box will be empty
+    
+                    var datastr = "receiver_id=" + receiver_id + "&message=" + message;
+                    $.ajax({
+                        type: "post",
+                        url: "messagechat", // need to create this post route
+                        data: datastr,
+                        cache: false,ProfileController
+                        success: function(data) {
+    
+                        },
+                        error: function(jqXHR, status, err) {},
+                        complete: function() {
+                            scrollToBottomFunc();
+                        }
+                    })
+                } 
+            });
+        });
+    
+        $(document).on('submit','#imgform',function(e){
+            e.preventDefault();
+            var data =  $('.chatUplFile').val();
+            var img_upload = $('#img_upload').val();
+            var messagecount = $('#chatmessage').val(); //$(this).val();
+            var f_data  = new FormData($('#imgform')[0]);
+            f_data.append('receiver_id', receiver_id);
+    
+            console.log(messagecount);
+    
+            // if (messagecount != '' && receiver_id != '') {
+            if (receiver_id != '') {
+                if (messagecount.length > 0) {
+                    var message = $('#chatmessage').val();
+                    var datastr = f_data;
+                }else{
+                    if(img_upload == 1){
+                        var datastr = f_data;
+                    }
+                }
+                console.log(datastr);
+                $.ajax({
+                    type: "post",
+                    url: "message_chat", // need to create this post route
+                    data: datastr,
+                    cache: false,
+                    // enctype: 'multipart/form-data',
+                    processData: false,  // Important!
+                    contentType: false,
+                    success: function(data) {
+                        // e.abort();
+    
+                    },
+                    error: function(jqXHR, status, err) {},
+                    complete: function() {
+                        scrollToBottomFunc();
+                    }
+                })
+            }
+        });
+    
+        // make a function to scroll down auto
+        function scrollToBottomFunc() {
+            /* $('.message-wrapper').animate({
+                scrollTop: $('.message-wrapper').get(0).scrollHeight
+                scrollTop: $('.message-wrapper').scrollTop()
+            }, 50); */
+            // $('.converWrapper').scrollTop();
+            $(".converWrapper").animate({ scrollTop: $(".converWrapper").get(0).scrollHeight }, 50);
+        }
+    
+        function ouProfileTab(evt, tabName) {
+            var i, x, tablinks;
+            x = document.getElementsByClassName("otherUserProfie");
+            for (i = 0; i < x.length; i++) {
+                x[i].style.display = "none";
+            }
+            tablinks = document.getElementsByClassName("tablink");
+            for (i = 0; i < x.length; i++) {
+                tablinks[i].className = tablinks[i].className.replace(" activePTab", "");
+            }
+            document.getElementById(tabName).style.display = "block";
+            evt.currentTarget.className += " activePTab";
+        }
+    
+        function voteWeather(evt, tabName) {
+            var i, x, tablinks;
+            x = document.getElementsByClassName("weekday");
+            for (i = 0; i < x.length; i++) {
+                x[i].style.display = "none";
+            }
+            tablinks = document.getElementsByClassName("tablink");
+            for (i = 0; i < x.length; i++) {
+                tablinks[i].className = tablinks[i].className.replace(" activeVote", "");
+            }
+            document.getElementById(tabName).style.display = "block";
+            evt.currentTarget.className += " activeVote";
+        }
+    
+        window.addEventListener('closeModal', event => {
+            $(".modal-backdrop").removeClass("show");
+            $("#modalForm").hide();
+        })
+    
+        window.addEventListener('openModal', event => {
+            $("#modalForm").modal('show');
+        })
+    
+    
+        /* Post form submit */
+    
+        $('#post_form').submit(function(e) {
+            e.preventDefault();
+            var description = $('#description').val();
+            var token = $("input[name='_token']").val();
+    
+            var formData = new FormData(this);
+            let TotalImages = $('#file')[0].files.length; //Total Images
+            let images = $('#file')[0];
+    
+    
+            $.ajaxSetup({
+                headers: {
+                    'X-CSRF-TOKEN': $("input[name='_token']").val()
+                }
+            });
+            // return false;
+            $.ajax({
+                method: "post",
+                url: "{{url('meterologists/create_post_web')}}", // need to create this route
+                data: formData,
+                dataType: 'json',
+                contentType: false,
+                processData: false,
+                success: function(data) {
+                    console.log(data);
+                    $('#modalForm').modal('hide');
+                    $("#post_form")[0].reset();
+                    toastr.success(
+                        'Post added!',
+                        {
+                            timeOut: 2500,
+                            fadeOut: 2500,
+                            /* onHidden: function() {
+                                window.location.reload();
+                            } */
+                        }
+                    );
+                    location.reload();
+                },
+                error: function(data, statusText, xhr) {
+                    console.log(data.responseJSON.message);
+                    $('.description').html('');
+                    $('.post_image').html('');
+                    Object.keys(data.responseJSON.message).forEach(function(key) {
+                        $("." + key).html(data.responseJSON.message[key]);
+                    });
+    
+                    // toastr.error("Please fill requierd fileds....!");
+                }
+            });
+        });
+    
+    
+        function readURL(input) {
+            if (input.files && input.files[0]) {
+                var reader = new FileReader();
+    
+                reader.onload = function (e) {
+                    $('#blah').css({"display" : "block"});
+                    $('.close').css({"display" : "block"});
+                    $('#chatmessage').prop('readonly', true);
+                    $('#img_upload').val(1);
+                    
+                    $('#blah').attr('src', e.target.result);
+                };
+    
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        if (navigator.geolocation) {
+            var APP_URL = {!! json_encode(url('/')) !!}
+            navigator.geolocation.getCurrentPosition(function(position) {
+                $.ajax({
+                    headers: {
+                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                    },
+                    type: "POST",
+                    url: APP_URL + "/latlong",
+                    data: {
+                        lat: position.coords.latitude,
+                        long: position.coords.longitude
+                    },
+                    success: function(data) {
+                        $("#weathertemp").html(data);
+                    }
+                });
+            });
+        }
+        </script>
+    </body>
+<html>    

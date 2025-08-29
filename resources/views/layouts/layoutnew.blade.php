@@ -1,0 +1,5 @@
+@include('partial.header')
+@include('partial.sidebar')
+@include('partial.headerbar')
+@yield("content")
+@include('partial.footer')

@@ -1,0 +1,5 @@
+@include('layouts.admin_pages.header')
+@include('layouts.admin_pages.left_panel')
+@yield('content')
+@include('layouts.admin_pages.footer')
+@yield('js')
